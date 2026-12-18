@@ -24,6 +24,7 @@ button{cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:12px 16px}
 header{display:flex;align-items:center;gap:10px;padding:10px 0 6px}
 header h1{font-size:30px;font-weight:700;margin:0;letter-spacing:-.5px;flex:1}
+.macbar{display:flex;gap:8px;justify-content:center;margin:4px 0 10px}.macbar .pill{font-size:16px;padding:10px 18px}.pill.ghost{background:transparent}
 .pill{border:0;background:var(--soft);border-radius:20px;padding:8px 14px;font-size:15px;font-weight:600;color:var(--navy)}
 .streak{font-size:15px;font-weight:600;color:var(--mute);margin-bottom:8px}
 .week{display:flex;gap:6px;margin:6px 0 14px}
@@ -106,8 +107,20 @@ function setR(d,tid,r){S.dirty=Object.assign({},S.dirty);S.dirty[d]=1;S.log[d]=O
 function syncPayload(){const ds=Object.keys(S.dirty||{});if(!ds.length){const y=new Date();y.setDate(y.getDate()-1);ds.push(ymd(y),today())}
   const days={};ds.forEach(d=>{const m={};plan(d).forEach(s=>s.tasks.forEach(t=>{const e=L(d)[t.id];if(e&&(e.r==='d'||e.r==='s'))m[s.n+'|'+t.t]={r:e.r,at:e.at}}));days[d]=m});
   return JSON.stringify({k:'stages',v:1,sent:Date.now(),days})}
-function syncNow(){const txt=syncPayload();S.dirty={};S.lastSync=Date.now();save();draw();
+function syncNow(){const txt=syncPayload();S.dirty={};S.lastSync=Date.now();S.waitMac=1;save();draw();
   const u='shortcuts://run-shortcut?name='+encodeURIComponent('Dashboard Sync')+'&input=text&text='+encodeURIComponent(txt);const a=document.createElement('a');a.href=u;a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+async function getMac(){let txt='';try{txt=await navigator.clipboard.readText()}catch(e){return toast('Could not paste. Tap Allow when asked.')}
+  let o=null;try{o=JSON.parse((txt||'').trim())}catch(e){}
+  if(!o||o.k!=='stagesMac'||!o.days)return toast('No Mac updates found. Tap ⇪ Sync first.');
+  const low=x=>String(x||'').trim().toLowerCase(),got=+o.got||0;let n=0;
+  Object.entries(o.days).forEach(([d,m])=>{if(!/^\d{4}-\d\d-\d\d$/.test(d)||!m)return;const P=plan(d);S.log[d]=Object.assign({},S.log[d]);const l=S.log[d],seen={};
+    Object.entries(m).forEach(([key,v])=>{if(!v||(v.r!=='d'&&v.r!=='s'&&v.r!==''))return;const i=key.indexOf('|'),sn=i<0?'':key.slice(0,i),tn=i<0?key:key.slice(i+1);
+      let t=null;const sg=P.find(x=>low(x.n)===low(sn));if(sg)t=sg.tasks.find(x=>low(x.t)===low(tn));
+      if(!t&&v.r)for(const x of P){t=x.tasks.find(y=>low(y.t)===low(tn)&&!seen[y.id]&&!l[y.id]);if(t)break}
+      if(!t||seen[t.id])return;seen[t.id]=1;const c=l[t.id];
+      if(!v.r){if(c&&(c.at||0)<=got){delete l[t.id];n++}return}
+      if(!c||c.r!==v.r&&(c.at||0)<=(+v.at||0)){l[t.id]={r:v.r,at:+v.at||Date.now()};n++}})});
+  S.waitMac=0;S.lastMac=Date.now();save();draw();toast(n?n+' update'+(n>1?'s':'')+' from the Mac':'Already up to date with the Mac')}
 function draw(){mode==='edit'?drawEdit():mode==='more'?drawMore():drawToday()}
 function drawToday(){const d=day,P=plan(d),ci=curIdx(d),s=streak(),isT=d===today(),dt=new Date(d+'T12:00');
   const all=P.reduce((a,x)=>a+x.tasks.length,0),dn=P.reduce((a,x)=>a+x.tasks.filter(t=>st(d,t)==='d').length,0),sk=P.reduce((a,x)=>a+x.tasks.filter(t=>st(d,t)==='s').length,0);
@@ -119,11 +132,14 @@ function drawToday(){const d=day,P=plan(d),ci=curIdx(d),s=streak(),isT=d===today
      ${open?`<div class="tasks">${S2.tasks.map(t=>{const r=st(d,t),k=r==='d'?taskStreak(t.t):0;return`<div class="task ${r}"><span class="tt">${esc(t.t)}${r?`<small>${r==='s'?'Skipped · ':''}${hm((L(d)[t.id]||{}).at)}${k>1?' · 🔥'+k+' days':''}</small>`:''}</span><button class="btn dn ${r==='d'?'on':''}" data-r="d" data-t="${t.id}">Done</button><button class="btn sk ${r==='s'?'on':''}" data-r="s" data-t="${t.id}">Skip</button></div>`}).join('')}</div>`:''}</div>`}).join('');
   $('#app').innerHTML=`<header><h1>Day stages</h1><button class="pill" data-sync title="Send to Mac dashboard">⇪ Sync${Object.keys(S.dirty||{}).length?' •':''}</button><button class="pill" data-go="edit">Edit</button><button class="pill" data-go="more">•••</button></header>
    <div class="streak">${s?'🔥 '+s+'-day streak':'Finish every stage to start a streak'}</div>
+   ${S.waitMac?`<div class="macbar"><button class="pill" data-getmac>⇩ Get Mac updates</button><button class="pill ghost" data-nomac>×</button></div>`:''}
    <div class="week">${week}</div>
    <p class="date">${isT?'Today · ':''}${dt.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}${S.plans[String(dt.getDay())]?' · '+DAYS[dt.getDay()]+' plan':''} · ${dn} done${sk?', '+sk+' skipped':''} of ${all}</p>
    ${all&&ci>=P.length?`<div class="done-all">🎉 Every stage finished${isT?' today':''}!</div>`:''}${body}`;
   $('#app').onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
     if(D.sync!=null){syncNow();return}
+    if(D.getmac!=null){getMac();return}
+    if(D.nomac!=null){S.waitMac=0;save();draw();return}
     if(D.go){mode=D.go;planK='all';draw();scrollTo(0,0);return}
     if(D.day){day=D.day;openSt=null;draw();return}
     if(D.t){setR(d,D.t,D.r);draw();return}
@@ -159,11 +175,12 @@ function drawMore(){const days=Object.keys(S.log).filter(d=>Object.keys(S.log[d]
    <h3>Last 30 days</h3>${days.map(d=>{const P=plan(d),n=P.filter(s=>s.tasks.length&&stageDone(d,s)).length,t=P.filter(s=>s.tasks.length).length,dd=P.reduce((a,s)=>a+s.tasks.filter(x=>st(d,x)==='d').length,0);
      return`<div class="stage"><button class="sh" data-day="${d}"><span class="num ${n===t?'ok':''}">${n===t?'✓':n}</span><b>${new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</b><span class="i">${n}/${t} stages<br>${dd} tasks done</span></button></div>`}).join('')||'<p class="note">Nothing yet.</p>'}
    <p class="note">Send to the Mac automatically when a stage is finished: <button class="pill" data-autos>${S.autoSync!==false?'On':'Off'}</button></p>
+   <p class="note"><button class="pill" data-getmac>⇩ Get Mac updates</button> (tap ⇪ Sync first)</p>
    <p class="note" style="color:var(--mute);font-size:14px">Last sent to the Mac: ${S.lastSync?new Date(S.lastSync).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'never'}</p>
    <h3>Backup</h3><p class="note" style="color:var(--mute);font-size:14px">Your data lives on this phone. Copy this code somewhere safe (e.g. Notes) now and then. Paste it back to restore.</p>
    <textarea id="bk" readonly>${esc(JSON.stringify(S))}</textarea><button class="big alt" data-copy>Copy backup</button>
    <textarea id="rs" placeholder="Paste a backup here to restore"></textarea><button class="big alt" data-restore>Restore from backup</button>`;
-  $('#app').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+  $('#app').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;if(D.getmac!=null){getMac();return}
     if(D.autos!=null){S.autoSync=S.autoSync===false;save();draw();return}
     if(D.back!=null){mode='today';draw();return}
     if(D.day){day=D.day;mode='today';draw();scrollTo(0,0);return}
