@@ -107,7 +107,7 @@ function syncPayload(){const ds=Object.keys(S.dirty||{});if(!ds.length){const y=
   const days={};ds.forEach(d=>{const m={};plan(d).forEach(s=>s.tasks.forEach(t=>{const e=L(d)[t.id];if(e&&(e.r==='d'||e.r==='s'))m[s.n+'|'+t.t]={r:e.r,at:e.at}}));days[d]=m});
   return JSON.stringify({k:'stages',v:1,sent:Date.now(),days})}
 function syncNow(){const txt=syncPayload();S.dirty={};S.lastSync=Date.now();save();
-  location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Dashboard Sync')+'&input=text&text='+encodeURIComponent(txt)}
+  const u='shortcuts://run-shortcut?name='+encodeURIComponent('Dashboard Sync')+'&input=text&text='+encodeURIComponent(txt);const a=document.createElement('a');a.href=u;a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function draw(){mode==='edit'?drawEdit():mode==='more'?drawMore():drawToday()}
 function drawToday(){const d=day,P=plan(d),ci=curIdx(d),s=streak(),isT=d===today(),dt=new Date(d+'T12:00');
   const all=P.reduce((a,x)=>a+x.tasks.length,0),dn=P.reduce((a,x)=>a+x.tasks.filter(t=>st(d,t)==='d').length,0),sk=P.reduce((a,x)=>a+x.tasks.filter(t=>st(d,t)==='s').length,0);
