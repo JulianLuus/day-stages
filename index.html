@@ -108,7 +108,7 @@ function syncPayload(){const ds=Object.keys(S.dirty||{});if(!ds.length){const y=
   const days={};ds.forEach(d=>{const m={};plan(d).forEach(s=>s.tasks.forEach(t=>{const e=L(d)[t.id];if(e&&(e.r==='d'||e.r==='s'))m[s.n+'|'+t.t]={r:e.r,at:e.at}}));days[d]=m});
   return JSON.stringify({k:'stages',v:1,sent:Date.now(),days})}
 function syncNow(){const txt=syncPayload();S.dirty={};S.lastSync=Date.now();S.waitMac=1;save();draw();
-  const back=navigator.standalone?'':'&x-success='+encodeURIComponent(location.origin+location.pathname+'#back');
+  const back='';
   const u='shortcuts://'+(back?'x-callback-url/':'')+'run-shortcut?name='+encodeURIComponent('Dashboard Sync')+'&input=text&text='+encodeURIComponent(txt)+back;const a=document.createElement('a');a.href=u;a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 async function getMac(){let txt='';try{txt=await navigator.clipboard.readText()}catch(e){return toast('Could not paste. Tap Allow when asked.')}
   let o=null;try{o=JSON.parse((txt||'').trim())}catch(e){}
