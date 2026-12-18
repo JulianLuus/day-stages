@@ -189,6 +189,7 @@ function drawMore(){const days=Object.keys(S.log).filter(d=>Object.keys(S.log[d]
     if(D.restore!=null){try{const o=JSON.parse($('#rs').value);if(!o.plans||!Array.isArray(o.plans.all))throw 0;if(D.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again: replace everything on this phone';return}S=o;S.log=S.log||{};save();toast('Restored');mode='today';draw()}catch(err){toast('That backup code is not valid')}}}}
 // roll over at midnight / when reopened
 let lastDay=today();setInterval(()=>{if(today()!==lastDay){if(day===lastDay)day=today();lastDay=today();if(mode==='today')draw()}},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.waitMac&&Date.now()-(S.lastSync||0)<6e5&&!sessionStorage.getItem('rl'+S.lastSync)){sessionStorage.setItem('rl'+S.lastSync,1);location.reload();return}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastDay){day=today();lastDay=today();draw()}});
 draw();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
